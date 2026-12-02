@@ -30,6 +30,52 @@ local UNIT_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNI
 
 local rows, pets = {}, {}
 
+-- Role icons (tank / healer / damage) left of the class icon. The role
+-- comes from UnitGroupRolesAssigned; NONE (or an unreadable value) hides it.
+-- Atlas art first, the old LFG role sheet as a fallback.
+local ROLE_ATLAS = { TANK = "roleicon-tiny-tank", HEALER = "roleicon-tiny-healer", DAMAGER = "roleicon-tiny-dps" }
+local ROLE_COORDS = {
+  TANK = { 0, 19/64, 22/64, 41/64 },
+  HEALER = { 20/64, 39/64, 1/64, 20/64 },
+  DAMAGER = { 20/64, 39/64, 22/64, 41/64 },
+}
+
+local function RoleOf(unit)
+  if not UnitGroupRolesAssigned then return nil end
+  local ok, role = pcall(UnitGroupRolesAssigned, unit)
+  if not ok or not ns.Readable(role) or type(role) ~= "string" then return nil end
+  if ROLE_COORDS[role] then return role end
+  return nil
+end
+
+local function HasAtlas(name)
+  if not (C_Texture and C_Texture.GetAtlasInfo) then return false end
+  local ok, info = pcall(C_Texture.GetAtlasInfo, name)
+  return ok and info and true or false
+end
+
+-- Shows the role icon (or hides it) and puts the class icon right of it.
+local function SetRole(row, role)
+  local tex = row.role
+  if not tex then return end
+  if role and ns.db.party.roleIcons ~= false then
+    if HasAtlas(ROLE_ATLAS[role]) then
+      tex:SetAtlas(ROLE_ATLAS[role])
+      tex:SetTexCoord(0, 1, 0, 1)
+    else
+      tex:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES")
+      tex:SetTexCoord(unpack(ROLE_COORDS[role]))
+    end
+    tex:Show()
+    row.icon:ClearAllPoints()
+    row.icon:SetPoint("LEFT", tex, "RIGHT", 2, 0)
+  else
+    tex:Hide()
+    row.icon:ClearAllPoints()
+    row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -1)
+  end
+end
+
 local function Width() return ns.db.compact and W_COMPACT or W end
 
 local function UpdateRow(row)
@@ -39,6 +85,7 @@ local function UpdateRow(row)
   if row.lead then row.lead:SetShown(ns.Bool(UnitIsGroupLeader, unit) and IsInGroup() or false) end
   local _, class = UnitClass(unit)
   ns.Style.ClassIcon(row.icon, class)
+  SetRole(row, RoleOf(unit))
 
   if ns.Values.IsOffline(unit) then
     row.name:SetTextColor(0.55, 0.55, 0.55)
@@ -57,6 +104,10 @@ end
 
 -- The look of a row, shared by the real (secure) rows and the preview rows.
 local function BuildParts(row)
+  row.role = row:CreateTexture(nil, "ARTWORK")
+  row.role:SetSize(13, 13)
+  row.role:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -1)
+  row.role:Hide()
   row.icon = row:CreateTexture(nil, "ARTWORK")
   row.icon:SetSize(13, 13)
   row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -1)
@@ -354,6 +405,7 @@ function M:Init()
 
   f:RegisterEvent("GROUP_ROSTER_UPDATE")
   pcall(f.RegisterEvent, f, "PARTY_LEADER_CHANGED")
+  pcall(f.RegisterEvent, f, "PLAYER_ROLES_ASSIGNED")
   f:RegisterEvent("UNIT_PET")
   f:RegisterEvent("PLAYER_ENTERING_WORLD")
   f:SetScript("OnEvent", Refresh)
@@ -384,6 +436,7 @@ local FAKE = {
   { "Harlecin", "HUNTER", 38, "MANA", 55, "Broken Tooth", 72 },
   { "Mortium", "WARRIOR", 19, "RAGE", 30 },
 }
+local FAKE_ROLE = { "DAMAGER", "HEALER", "DAMAGER", "DAMAGER", "TANK" }
 local fakes, fakePets = {}, {}
 
 function M:Preview(on)
@@ -407,6 +460,7 @@ function M:Preview(on)
       fake.name:SetText(data[1])
       fake.lead:SetShown(i == #FAKE)
       ns.Style.ClassIcon(fake.icon, data[2])
+      SetRole(fake, FAKE_ROLE[i])
       local maxHp = 1100
       local hp = math.floor(maxHp * data[3] / 100)
       fake.hp:SetMinMaxValues(0, maxHp)

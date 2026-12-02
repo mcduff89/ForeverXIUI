@@ -8,9 +8,11 @@
 -- plate is on screen. Health is secret on Forever; it goes straight into
 -- the bar and text, which accept secrets.
 --
--- Display only: a click can't target a nameplate unit from addon code in
--- combat (the units behind the tokens change), so use Tab, or click the
--- mob or its plate as usual.
+-- Click a line to target that mob; hover it for its tooltip and for your
+-- [@mouseover] macros. Each line has a secure click button over it bound to
+-- that mob's nameplate token. Bindings can only change out of combat, so in
+-- combat the lines keep their mobs; a mob that joins mid-fight is listed on
+-- a free line but can't be clicked until the fight ends.
 local _, ns = ...
 
 local M = ns.AddModule("EnemyList")
@@ -103,6 +105,9 @@ local function BuildRow(parent, i)
     if e[4] then t:SetHeight(e[4]) end
   end
   row.sel:Hide()
+  -- Bottom-up, like the party list: the first mob sits at the bottom.
+  -- Placed once: the click buttons sit at the same spots and can't move in combat.
+  row:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", PAD, PAD + (i - 1) * ROW_H)
   rows[i] = row
   return row
 end
@@ -122,17 +127,38 @@ local function Fill(row, unit)
   row.sel:SetShown(Read(UnitIsUnit, unit, "target") and true or false)
 end
 
+local clicks = {}     -- secure click buttons, one per line
+local bound = {}      -- line -> nameplate token its click button targets
+
+local function BuildClick(parent, i)
+  local b = CreateFrame("Button", "ForeverXIUIEnemy" .. i, parent, "SecureUnitButtonTemplate")
+  b:SetSize(W - PAD * 2, ROW_H)
+  b:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", PAD, PAD + (i - 1) * ROW_H)
+  b:SetFrameLevel(rows[i]:GetFrameLevel() + 5)
+  b:SetAttribute("unit", "none")
+  b:SetAttribute("*type1", "target")
+  b:SetAttribute("*type2", "togglemenu")
+  b:RegisterForClicks("AnyUp")
+  local hl = b:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints()
+  ns.Style.Fill(hl, "accent", 0.15)
+  ns.UnitTooltip(b)
+  -- Shown only while its mob exists, by the game, in combat too.
+  RegisterUnitWatch(b)
+  clicks[i] = b
+end
+
+-- Out of combat only: point each line's click button at its mob.
+local function Bind(i, unit)
+  if bound[i] == unit then return end
+  bound[i] = unit
+  local b = clicks[i]
+  if b then b:SetAttribute("unit", unit or "none") end
+end
+
 local function Place(f, n)
   for i = 1, MAX_ROWS do
-    local row = rows[i]
-    if i <= n then
-      row:ClearAllPoints()
-      -- Bottom-up, like the party list: the first mob sits at the bottom.
-      row:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, PAD + (i - 1) * ROW_H)
-      row:Show()
-    else
-      row:Hide()
-    end
+    rows[i]:SetShown(i <= n)
   end
   f.panel:SetHeight(math.max(1, n) * ROW_H + PAD * 2)
   f.panel:SetShown(n > 0)
@@ -151,10 +177,43 @@ local function Update(f)
     end
   end
   table.sort(list, function(a, b) return order[a] < order[b] end)
-  local n = math.min(#list, MAX_ROWS)
-  for i = 1, n do Fill(rows[i], list[i]) end
+  local shown
+  if InCombatLockdown() then
+    -- Lines keep the mob their click button is bound to; new mobs fill
+    -- the free lines (shown, not clickable yet).
+    shown = {}
+    local used = {}
+    for i = 1, MAX_ROWS do
+      local u = bound[i]
+      -- Kept while its unit exists (even dead), so a line never shows one
+      -- mob while its click button would target another.
+      if u and UnitExists(u) then shown[i] = u; used[u] = true end
+    end
+    local free = 1
+    for _, u in ipairs(list) do
+      if not used[u] then
+        while shown[free] do free = free + 1 end
+        if free > MAX_ROWS then break end
+        shown[free] = u
+      end
+    end
+  else
+    shown = list
+    for i = 1, MAX_ROWS do Bind(i, list[i]) end
+  end
+  local n = 0
+  for i = 1, MAX_ROWS do
+    if shown[i] then
+      Fill(rows[i], shown[i])
+      n = i
+    end
+  end
+  for i = 1, n do
+    if not shown[i] then rows[i].name:SetText(""); rows[i].pct:SetText(""); rows[i].sel:Hide() end
+  end
   Place(f, n)
   f.count:SetText(#list > 0 and ("Enemies " .. #list) or "")
+  f.n = n
 end
 
 function M:Init()
@@ -171,6 +230,7 @@ function M:Init()
   f.count:SetPoint("BOTTOMRIGHT", panel, "TOPRIGHT", -4, 1)
   f.count:SetTextColor(ns.Style.Color("title"))
   for i = 1, MAX_ROWS do BuildRow(f, i):Hide() end
+  for i = 1, MAX_ROWS do BuildClick(f, i) end
 
   for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED",
     "UNIT_THREAT_LIST_UPDATE", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "RAID_TARGET_UPDATE" }) do

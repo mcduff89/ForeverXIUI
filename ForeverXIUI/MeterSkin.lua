@@ -191,7 +191,46 @@ function M.Apply()
   end
 end
 
+-- Dungeon reset: wipe the meter's sessions when you walk into a new
+-- dungeon or raid, so Overall is that whole run. The same instance again
+-- (a corpse run, a /reload inside) keeps the numbers unless you were out
+-- for longer than RUN_GAP.
+local RUN_GAP = 30 * 60
+
+function M.Reset(quiet)
+  local dm = C_DamageMeter
+  if not (dm and dm.ResetAllCombatSessions) then
+    if not quiet then ns.Print("the damage meter can't be reset by addons here.") end
+    return false
+  end
+  local ok, err = pcall(dm.ResetAllCombatSessions)
+  if not ok then
+    ns.Print("damage meter reset failed: %s", tostring(err))
+    return false
+  end
+  return true
+end
+
+local function CheckInstance()
+  local db = ns.db.meter
+  if not db.dungeonReset then return end
+  local inInst, kind = IsInInstance()
+  local name, _, _, _, _, _, _, id = GetInstanceInfo()
+  if inInst and (kind == "party" or kind == "raid") then
+    local key = tostring(id or name)
+    local fresh = db.lastInstance ~= key
+      or (db.leftAt and time() - db.leftAt > RUN_GAP)
+    db.lastInstance, db.leftAt = key, nil
+    if fresh and M.Reset(true) then
+      ns.Print("damage meter reset for %s. Overall is this run.", name or "this dungeon")
+    end
+  elseif db.lastInstance and not db.leftAt then
+    db.leftAt = time()
+  end
+end
+
 function M:Init()
+  ns.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(1, CheckInstance) end)
   if not ns.db.meter.skin then return end
   M.Apply()
   -- The meter loads on demand; skin it when it does, and when new windows open.

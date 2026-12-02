@@ -72,6 +72,16 @@ function M.Pages()
     H("Layout"),
     B("Move frames", "Move", function() ns.Movers.Toggle() end,
       "Drag any ForeverXIUI frame. Click one to jump to its options here. Also /fxiui move."),
+    C(db.move, "snap", "Snap frames to the grid",
+      "Frames you drop land on the grid. It is counted out from the screen centre, so frames placed the same distance left and right are exactly even. Arrow keys over a frame nudge it 1, Shift+arrow one grid step."),
+    { kind = "check", tbl = db.move, key = "showGrid", label = "Show the grid while moving",
+      tip = "Grid lines on screen in move mode, with the centre lines highlighted.", onChange = function() ns.Movers.RefreshGrid() end },
+    C(db.move, "snapFrames", "Snap frames to each other",
+      "A frame dropped near another lines up with it: side by side with the gap below, or edges and centres lined up. Wins over the grid."),
+    S(db.move, "pad", "Snapping padding", 0, 40, 1, "%d", "Gap between two frames snapped side by side.", 4),
+    S(db.move, "size", "Grid size", 4, 64, 2, "%d", "Space between grid lines.", 16, function() ns.Movers.RefreshGrid() end),
+    B("Line up placed frames", "Snap all", function() ns.Movers.SnapAll() end,
+      "Moves every frame you've placed onto the nearest grid point. Also /fxiui snap."),
     B("Pretend party and raid", "Preview", function() ns.SetPreview(not ns.previewOn) end,
       "Shows a full pretend party and raid to place and size them. Also /fxiui preview."),
     B("Edit Mode list", "Tidy", function() local pr = Pr(); if pr then pr.RunTidy(true) end end,
@@ -124,6 +134,7 @@ function M.Pages()
     C(db.party, "groupTools", "Group tools on the party title",
       "Blizzard's group panel (role check, ready check, countdown, raid markers, Leave Party) opens upward when you click \"Party\" above the party list, instead of sliding out at the top left. XI look.", true),
     C(p, "showSolo", "Show party list when solo", nil, true),
+    C(p, "roleIcons", "Role icons on the party list", "Tank, healer or damage icon left of each member's class icon. Hidden when no role is set.", true),
     C(db.raid, "hideOwnGroup", "Leave my group out of the raid list", "It's already in the party list."),
     H("Buffs and debuffs"),
     C(p, "auras", "Buffs and debuffs on the party list", "Drawn by the game, so they keep working in combat.", true),
@@ -223,6 +234,9 @@ function M.Pages()
   Page("Bags & junk", nil, {
     C(db.bags, "skin", "Baganator in the XI look", "Navy XI window, square item tiles with a thin quality edge, XI buttons. Baganator still does the sorting and categories.", true),
     C(db.bags, "freeLine", "Free slots under the bags", "\"12 / 42 free\" at the bottom of Baganator's backpack.", true),
+    H("Enchanting"),
+    C(db.enchant, "moveYes", "Replace-enchant Yes over the Enchant button",
+      "When an enchant would replace one already on the item, the \"replace?\" box opens with its Yes right over the Enchant button (or under your mouse), so clicking twice in the same spot enchants. The game needs a real click on Yes, so it can't be skipped."),
     H("Junk"),
     C(db.junk, "enabled", "Junk by Auctionator price",
       "Marks items as junk in Baganator when the auction house (after its 5% cut) wouldn't pay more than the vendor plus the margin below. Greys are always junk. Pick \"ForeverXIUI: Auctionator price\" in Baganator's Customise > Junk."),
@@ -234,22 +248,6 @@ function M.Pages()
       "Used when the % box is ticked. 50%: an item the vendor buys for 10s is junk unless the auction house (after its cut) pays more than 15s.", 0),
     B("Junk margin (gold/silver/copper)", "Set margin", function() local j = ns.modules.Junk; if j then j.EditMargin() end end,
       "Junk when the auction house (after its cut) beats the vendor by this or less. Also /fxiui junk."),
-    H("Limited-stock vendor items"),
-    C(db.restock, "enabled", "Track limited-stock items", "Vendors that stock only one or a few of an item (limited-supply recipes): logs what they have each visit and learns how long each item takes to come back."),
-    C(db.restock, "panel", "Limited stock window at vendors", "Beside the vendor: each limited item, how many are left, when it's due back, a star to want it and a Buy button."),
-    C(db.restock, "wantMine", "Want limited recipes for my professions", "Recipes for a profession you have that you don't know yet count as wanted."),
-    C(db.restock, "wantAll", "Want every limited recipe", "Every limited recipe counts as wanted, for selling or for a profession you'll pick up later. Unstar any you don't want."),
-    C(db.restock, "alert", "Alert when a wanted item is in stock", "Raid-warning sound and line, and the game's taskbar icon flashes."),
-    C(db.restock, "highlight", "Gold edge on wanted items", "On the vendor's item buttons. Grey while sold out."),
-    C(db.restock, "wheel", "Wheel buy", "While a vendor is open, one notch of the mouse wheel buys one wanted item that's in stock (one per notch, nothing on its own). Over the vendor window the wheel still turns pages. Also the switch on the Limited stock window."),
-    B("Buy key", "Key Bindings", function()
-      if Settings and Settings.OpenToCategory and Settings.KEYBINDINGS_CATEGORY_ID then
-        pcall(Settings.OpenToCategory, Settings.KEYBINDINGS_CATEGORY_ID)
-      end
-      ns.Print("set the buy key in Key Bindings > AddOns > ForeverXIUI.")
-    end, "One press buys one wanted item while a vendor is open. Set it in Key Bindings > AddOns > ForeverXIUI."),
-    B("Limited items seen", "Show list", function() local r = ns.modules.Restock; if r then r.Report() end end,
-      "Prints every limited recipe and starred item you've seen, soonest due first, with the vendor and coordinates. Also /fxiui restock."),
   })
 
   local function ChatLayout() if ns.ChatLayout then ns.ChatLayout() end end
@@ -259,6 +257,10 @@ function M.Pages()
     C(db.chat, "buttonsRight", "Chat buttons to the right of the chat", "The voice and chat menu buttons float right of General, the social button right of the combat log. Off: Blizzard's spot.", true),
     C(db.chat, "buttonsOnHover", "Chat buttons only on mouse-over", "The column left of the chat (friends, voice, chat menu) stays hidden until the mouse is over the chat window.", true),
     C(db.meter, "skin", "XI damage meter", "The built-in damage meter in the XI window. Move it in Edit Mode.", true),
+    C(db.meter, "dungeonReset", "Reset the meter when entering a dungeon",
+      "Clears the damage meter when you enter a new dungeon or raid, so the Overall session is the whole run. Running back after a wipe keeps the numbers."),
+    B("", "Reset meter now", function() if ns.modules.MeterSkin.Reset() then ns.Print("damage meter reset.") end end,
+      "Clears every damage meter session. Same as /fxiui meter reset."),
     C(db.chat, "stack", "Stack the combat log on top of General",
       "Same width, height and text size, like FFXI's two chat logs. The combat log follows General."),
     S(db.chat, "fontSize", "Chat text size", 9, 20, 1, "%d", "Text size in every chat window.", 13, ChatLayout),
@@ -360,9 +362,10 @@ local function Help()
   print("  /fxiui dump  - list the window under the mouse (or /fxiui dump FrameName) in a copy box")
   print("  /fxiui hide  - hide the box under the mouse (e.g. another addon's coordinates); /fxiui unhide to bring them back")
   print("  /fxiui meter  - list what the damage meter is made of (to fit its skin)")
+  print("  /fxiui meter reset  - clear the damage meter")
+  print("  /fxiui snap  - line up every placed frame to the grid")
   print("  /fxiui plater - set Plater up to be easier to read again; /fxiui plater undo puts your old settings back")
   print("  /fxiui check  - test what Forever lets addons read (run it in combat too)")
-  print("  /fxiui restock  - limited-stock items you've seen, soonest due first; /fxiui restock forget clears the vendor log")
   print("  /fxiui macros  - make the +Spell attack macros (cast + auto attack) now")
   print("  /fxiui ranks  - put your highest spell ranks on your buttons now; /fxiui ranks keep (mouse over a button) keeps that rank; /fxiui ranks check lists what the game reports")
 end
@@ -374,6 +377,8 @@ SlashCmdList.FOREVERXIUI = function(msg)
   msg = raw:lower()
   if msg == "move" or msg == "unlock" or msg == "lock" then
     ns.Movers.Toggle()
+  elseif msg == "snap" then
+    ns.Movers.SnapAll()
   elseif msg == "reset" then
     if InCombatLockdown() then ns.Print("not in combat.") return end
     ns.Movers.ResetAll()
@@ -434,13 +439,12 @@ SlashCmdList.FOREVERXIUI = function(msg)
   elseif msg == "macros" then
     local mc = ns.modules.Macros
     if mc then mc.Run(true, true) end
-  elseif msg:match("^restock") then
-    local r = ns.modules.Restock
-    if not r then return end
-    if msg:match("forget$") then r.Forget() else r.Report() end
   elseif msg == "junk" then
     local j = ns.modules.Junk
     if j and j.EditMargin then j.EditMargin() end
+  elseif msg == "meter reset" then
+    local ms = ns.modules.MeterSkin
+    if ms and ms.Reset and ms.Reset() then ns.Print("damage meter reset.") end
   elseif msg == "meter" then
     local ms = ns.modules.MeterSkin
     if ms and ms.Dump then ms.Dump() end

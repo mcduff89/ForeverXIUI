@@ -432,3 +432,113 @@ function M.Describe()
   return ("on, margin %s, %s"):format(M.MarginText(),
     live and "chosen in Baganator" or "not chosen in Baganator yet (Customise > Junk)")
 end
+
+---------------------------------------------------------------------------
+-- Replace-enchant box: Forever only takes a real click on its Yes, so we
+-- don't press it. We only move the box so Yes sits right over the Enchant
+-- button (or under the mouse), and a second click in the same spot confirms.
+-- Only the box's position is changed; its buttons and Blizzard's dialog
+-- table are left alone so the click stays the game's own.
+local E = ns.AddModule("Enchants")
+
+local function Yes(dialog)
+  if dialog.GetButton1 then local ok, b = pcall(dialog.GetButton1, dialog); if ok and b then return b end end
+  if dialog.GetButton then local ok, b = pcall(dialog.GetButton, dialog, 1); if ok and b then return b end end
+  local b = rawget(dialog, "button1") or (rawget(dialog, "ButtonContainer") and rawget(dialog.ButtonContainer, "Button1"))
+  if b then return b end
+  local name = dialog.GetName and dialog:GetName()
+  return name and _G[name .. "Button1"]
+end
+
+local function EnchantButton()
+  local pf = _G.ProfessionsFrame
+  local page = pf and rawget(pf, "CraftingPage")
+  local b = page and rawget(page, "CreateButton")
+  if b and b.IsVisible and b:IsVisible() then return b end
+end
+
+-- Forever's profession window uses REPLACE_TRADESKILL_ENCHANT (seen in game).
+local WHICH = { REPLACE_ENCHANT = true, TRADE_REPLACE_ENCHANT = true, BIND_ENCHANT = true,
+  REPLACE_TRADESKILL_ENCHANT = true }
+
+-- The open confirm box: Blizzard's lookup if it answers, else any shown
+-- StaticPopupN whose which (or text) is an enchant confirm.
+local function FindBox(which)
+  if StaticPopup_FindVisible then
+    local ok, d = pcall(StaticPopup_FindVisible, which)
+    if ok and type(d) == "table" then return d end
+  end
+  for i = 1, 6 do
+    local d = _G["StaticPopup" .. i]
+    if d and d:IsShown() then
+      local w = rawget(d, "which")
+      if w and WHICH[w] then return d end
+      local t = rawget(d, "text") or rawget(d, "Text")
+      local ok, txt = pcall(function() return t and t:GetText() end)
+      if ok and type(txt) == "string" and txt:lower():find("replace") then return d end
+    end
+  end
+end
+
+local function MoveBox(which)
+  if not ns.db.enchant.moveYes or InCombatLockdown() then return true end
+  local dialog = FindBox(which)
+  if not dialog then return false end
+  local yes = Yes(dialog)
+  if not yes then return false end
+  local dx, dy = dialog:GetCenter()
+  local yx, yy = yes:GetCenter()
+  if not (dx and yx) then return false end
+  local tx, ty
+  local eb = EnchantButton()
+  if eb then
+    local ex, ey = eb:GetCenter()
+    local s = eb:GetEffectiveScale()
+    tx, ty = ex * s, ey * s
+  else
+    tx, ty = GetCursorPosition()
+  end
+  local ds = dialog:GetEffectiveScale()
+  local ys = yes:GetEffectiveScale() / ds
+  local offx, offy = yx * ys - dx, yy * ys - dy
+  dialog:ClearAllPoints()
+  dialog:SetPoint("CENTER", UIParent, "BOTTOMLEFT", tx / ds - offx, ty / ds - offy)
+  return true
+end
+
+-- Try for a short while: the box may be laid out (and re-anchored by
+-- Blizzard) a frame or two after the event.
+local trying
+local function Start(which)
+  if trying then return end
+  trying = true
+  local tries, moved = 0, false
+  local function Step()
+    tries = tries + 1
+    if MoveBox(which) then moved = true end
+    if tries < 8 then C_Timer.After(0.03, Step)
+    else
+      trying = nil
+      if not moved and not E.warned then
+        E.warned = true
+        local seen = {}
+        for i = 1, 6 do
+          local d = _G["StaticPopup" .. i]
+          if d and d:IsShown() then seen[#seen + 1] = ("StaticPopup%d (%s)"):format(i, tostring(rawget(d, "which"))) end
+        end
+        ns.Print("couldn't find the replace-enchant box to move. Shown boxes: %s", #seen > 0 and table.concat(seen, ", ") or "none named StaticPopup")
+      end
+    end
+  end
+  Step()
+end
+
+function E:Init()
+  -- Not every confirm has an event of the same name; unknown ones are skipped.
+  for w in pairs(WHICH) do pcall(ns.On, w, function() Start(w) end) end
+  if hooksecurefunc and StaticPopup_Show then
+    hooksecurefunc("StaticPopup_Show", function(which)
+      if WHICH[which] then Start(which) end
+    end)
+  end
+end

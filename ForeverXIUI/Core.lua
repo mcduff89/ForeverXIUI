@@ -3,7 +3,7 @@
 local ADDON, ns = ...
 
 ns.name = ADDON
-ns.version = "1.4.30"
+ns.version = "1.4.42"
 ns.DB_VERSION = 5
 
 -- Defaults. New keys are filled in on load, so adding one here is safe for
@@ -66,6 +66,7 @@ ns.defaults = {
   },
   meter = {
     skin = true,         -- the built-in damage meter in an XI window
+    dungeonReset = true, -- reset the meter on entering a new dungeon or raid
   },
   reminders = {
     shield = true,       -- Lightning Shield missing
@@ -114,6 +115,9 @@ ns.defaults = {
     showRate = true,     -- XP per hour and time to level
   },
   menuSkin = true,       -- XI text menu in place of Blizzard's micro menu
+  enchant = {
+    moveYes = true,      -- replace-enchant box: its Yes moves over the Enchant button
+  },
   junk = {
     enabled = true,      -- Baganator junk rule from Auctionator prices
     margin = 0,          -- old silver setting (marginCopper wins once set)
@@ -122,15 +126,6 @@ ns.defaults = {
     keepGear = true,     -- never junk weapons/armour unless grey
     autoSell = true,     -- show the sell-junk window when a vendor opens
     keep = {},           -- itemIDs you unticked: never junk
-  },
-  restock = {
-    enabled = true,      -- log limited-stock vendor items, alert and buy on a press
-    wantMine = true,     -- limited recipes for your professions you don't know count as wanted
-    wantAll = false,     -- every limited recipe counts as wanted (to sell or for later)
-    alert = true,        -- sound + raid-warning line when a wanted item is in stock
-    highlight = true,    -- gold edge on wanted items in the vendor window
-    panel = true,        -- the Limited stock window beside the vendor
-    wheel = false,       -- mouse wheel buys one wanted item per notch while a vendor is open
   },
   bagDots = {
     columns = 20,        -- dots per row
@@ -196,6 +191,7 @@ ns.defaults = {
   party = {
     showSolo = true,     -- XIUI "show party list when solo"
     groupTools = true,   -- Blizzard's group tools panel above the party list, XI look
+    roleIcons = true,    -- tank / healer / damage icon left of each member's class icon
     auras = true,        -- buff and debuff icons beside each member
     showBuffs = true,
     showDebuffs = true,
@@ -224,6 +220,13 @@ ns.defaults = {
   },
   hidden = {},           -- other addons' frames hidden with /fxiui hide, by name
   positions = {},        -- filled by the movers; empty means "use the default"
+  move = {
+    snap = true,         -- dropped frames snap to the grid (centre offsets)
+    size = 16,           -- grid step
+    showGrid = true,     -- grid lines while moving frames
+    snapFrames = true,   -- dropped frames snap to other frames' edges
+    pad = 4,             -- gap left between frames snapped side by side
+  },
 }
 
 local function FillDefaults(dst, src)

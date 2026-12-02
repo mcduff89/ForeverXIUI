@@ -329,7 +329,11 @@ local ATTACKS = {
   SHAMAN = { "Lightning Bolt", "Earth Shock", "Flame Shock", "Frost Shock", "Chain Lightning",
     "Stormstrike", "Fire Nova", "Purge", "Lava Lash", "Lava Burst", "Primal Strike" },
   WARRIOR = { "Heroic Strike", "Rend", "Sunder Armor" },
-  PALADIN = { "Judgement", "Crusader Strike" },
+  -- Ret and Prot (Forever): Holy Strike is baseline at 6; Crusader Strike
+  -- isn't on any Forever guide yet (made only if the game knows it).
+  -- Judgement has its own utility macro below.
+  PALADIN = { "Holy Strike", "Crusader Strike", "Exorcism", "Holy Wrath", "Hammer of Wrath",
+    "Consecration", "Holy Shield", "Swift Judgement" },
   HUNTER = { "Raptor Strike", "Wing Clip" },
   ROGUE = { "Sinister Strike", "Eviscerate" },
   DRUID = { "Wrath", "Moonfire" },
@@ -367,9 +371,31 @@ end
 
 local function Body(spell) return "#showtooltip\n/startattack\n/cast " .. spell end
 
+-- Helpful-spell targets: Alt = you, then your mouseover friend, then your
+-- friendly target, else you. mod ("shift") puts it behind a modifier.
+local function Help(spell, mod)
+  local p = mod and ("mod:" .. mod .. ",") or ""
+  return "[" .. p .. "mod:alt,@player][" .. p .. "@mouseover,help,nodead][" .. p .. "help,nodead][" .. p .. "@player] " .. spell
+end
+
+-- Protection paladin? (spec 2 on the Mainline API). Unverified on Forever:
+-- /dump GetSpecialization() should print 2 as Prot. Bodies are rebuilt when
+-- you change spec.
+local function PalTank()
+  local get = GetSpecialization or (C_SpecializationInfo and C_SpecializationInfo.GetSpecialization)
+  local ok, spec = pcall(function() return get and get() end)
+  return ok and spec == 2
+end
+
 -- Utility macros: name, the spell they need (nil = always), and the text
 -- (a function, so it can pick the best spell you have when it runs).
 -- These take the place of the plain "+Spell" macro of the same name.
+-- Conjured water and food, best first (vanilla names, unverified on Forever).
+local MAGE_WATER = { "Conjured Crystal Water", "Conjured Sparkling Water", "Conjured Mineral Water",
+  "Conjured Spring Water", "Conjured Purified Water", "Conjured Fresh Water", "Conjured Water" }
+local MAGE_FOOD = { "Conjured Cinnamon Roll", "Conjured Sweet Roll", "Conjured Sourdough",
+  "Conjured Pumpernickel", "Conjured Rye", "Conjured Bread", "Conjured Muffin" }
+
 local UTILITY = {
   SHAMAN = {
     { name = "+Interrupt", needs = "Earth Shock", body = function()
@@ -381,6 +407,133 @@ local UTILITY = {
     end },
     { name = "+Ankh", body = function()
       return "#showtooltip item:17030\n/run local n=(C_Item and C_Item.GetItemCount or GetItemCount)(17030) print(\"Ankhs: \"..n)"
+    end },
+  },  -- Mage (Arcane bars in guides/mage-macros.md): Ctrl = mouseover, no Shift
+  -- (Shift+key is its own binding). No /startattack: a caster gains nothing
+  -- from swinging its staff.
+  MAGE = {
+    { name = "+Counterspell", needs = "Counterspell", body = function()
+      return "#showtooltip Counterspell\n/stopcasting\n/cast [mod:ctrl,@mouseover,harm,nodead][] Counterspell"
+    end },
+    { name = "+Blink", needs = "Blink", body = function()
+      return "#showtooltip Blink\n/stopcasting\n/cast Blink"
+    end },
+    { name = "+Polymorph", needs = "Polymorph", body = function()
+      return "#showtooltip Polymorph\n/cast [mod:ctrl,@mouseover,harm,nodead][] Polymorph"
+    end },
+    { name = "+Decurse", needs = { "Remove Lesser Curse", "Remove Curse" }, body = function()
+      local s = Known("Remove Lesser Curse") and "Remove Lesser Curse" or "Remove Curse"
+      return "#showtooltip " .. s .. "\n/cast [@mouseover,help,nodead][help,nodead][@player] " .. s
+    end },
+    { name = "+Blizzard", needs = "Blizzard", body = function()
+      return "#showtooltip Blizzard\n/cast [@cursor] Blizzard"
+    end },
+    { name = "+Flamestrike", needs = "Flamestrike", body = function()
+      return "#showtooltip Flamestrike\n/cast [@cursor] Flamestrike"
+    end },
+    { name = "+Ice Block", needs = "Ice Block", body = function()
+      return "#showtooltip Ice Block\n/cancelaura [mod:ctrl] Ice Block\n/cast [nomod] Ice Block"
+    end },
+    { name = "+Conjure", needs = "Conjure Water", body = function()
+      if not Known("Conjure Food") then return "#showtooltip Conjure Water\n/cast Conjure Water" end
+      return "#showtooltip\n/cast [mod:ctrl] Conjure Food; Conjure Water"
+    end },
+    { name = "+Eat + Drink", needs = "Conjure Water", body = function()
+      local function best(list)
+        local count = C_Item and C_Item.GetItemCount or GetItemCount
+        for _, n in ipairs(list) do
+          local ok, c = pcall(count, n)
+          if ok and c and c > 0 then return n end
+        end
+      end
+      local w = best(MAGE_WATER) or "Conjured Water"
+      local f = best(MAGE_FOOD) or "Conjured Muffin"
+      return "#showtooltip " .. w .. "\n/use [nocombat] " .. w .. "\n/use [nocombat] " .. f
+    end },
+    { name = "+Mana Gem", needs = { "Conjure Mana Agate", "Conjure Mana Jade", "Conjure Mana Citrine", "Conjure Mana Ruby" }, body = function()
+      return "#showtooltip\n/use Mana Ruby\n/use Mana Citrine\n/use Mana Jade\n/use Mana Agate"
+    end },
+    { name = "+Arcane Int", needs = "Arcane Intellect", body = function()
+      return "#showtooltip Arcane Intellect\n/cast [mod:ctrl,@mouseover,help,nodead][help,nodead][@player] Arcane Intellect"
+    end },
+    { name = "+Slow Fall", needs = "Slow Fall", body = function()
+      return "#showtooltip Slow Fall\n/cast [mod:ctrl,@mouseover,help,nodead][help,nodead][@player] Slow Fall"
+    end },
+    { name = "+Wand", needs = "Shoot", body = function()
+      -- Your wand instead of /startattack. "!" means pressing it again never
+      -- turns the wand off. On its own key: after a spell in the same macro
+      -- the global cooldown would block it.
+      return "#showtooltip Shoot\n/cast [mod:ctrl,@mouseover,harm,nodead][] !Shoot"
+    end },
+    { name = "+Set Focus", body = function()
+      return "/focus [@mouseover,harm,nodead][]"
+    end },
+    { name = "+PoM Blast", needs = "Presence of Mind", body = function()
+      if not Known("Arcane Blast") then return "#showtooltip Presence of Mind\n/cast Presence of Mind" end
+      return "#showtooltip Presence of Mind\n/cast Presence of Mind\n/cast Arcane Blast"
+    end },
+    { name = "+Arcane Power", needs = "Arcane Power", body = function()
+      return "#showtooltip Arcane Power\n/use 13\n/cast Arcane Power"
+    end },
+  },
+  PALADIN = {
+    -- Ctrl = your mouseover enemy, Shift/Ctrl pick a second spell, and Alt
+    -- (or a mouseover friend, then your friendly target) aims helpful ones.
+    { name = "+Judgement", needs = "Judgement", body = function()
+      return "#showtooltip Judgement\n/startattack [nomod:ctrl]\n/cast [mod:ctrl,@mouseover,harm,nodead][] Judgement"
+    end },
+    { name = "+Seal", needs = "Seal of Righteousness", body = function()
+      -- Plain = your main seal: Seal of Fury as Protection, else Seal of
+      -- Command, else Seal of Righteousness. Shift = Seal of the Crusader
+      -- (pre-pull), Ctrl = Seal of Righteousness (Unsealed Wrath swap).
+      local main = "Seal of Righteousness"
+      if PalTank() and Known("Seal of Fury") then main = "Seal of Fury"
+      elseif Known("Seal of Command") then main = "Seal of Command" end
+      local t = {}
+      if Known("Seal of the Crusader") then t[#t + 1] = "[mod:shift] Seal of the Crusader" end
+      if main ~= "Seal of Righteousness" then t[#t + 1] = "[mod:ctrl] Seal of Righteousness" end
+      t[#t + 1] = main
+      return "#showtooltip\n/cast " .. table.concat(t, "; ")
+    end },
+    { name = "+Heal", needs = "Holy Light", body = function()
+      if Known("Flash of Light") then
+        return "#showtooltip\n/cast " .. Help("Holy Light", "shift") .. "; " .. Help("Flash of Light")
+      end
+      return "#showtooltip Holy Light\n/cast " .. Help("Holy Light")
+    end },
+    { name = "+Lay on Hands", needs = "Lay on Hands", body = function()
+      return "#showtooltip Lay on Hands\n/cast " .. Help("Lay on Hands")
+    end },
+    { name = "+Blessing", needs = "Blessing of Might", body = function()
+      -- Plain = Might (Ret) or Kings as Protection; Shift = the other one
+      -- (Wisdom before Kings is trained at 20).
+      local alt = Known("Blessing of Kings") and "Blessing of Kings" or (Known("Blessing of Wisdom") and "Blessing of Wisdom")
+      local main = "Blessing of Might"
+      if PalTank() and alt then main, alt = alt, main end
+      if not alt then return "#showtooltip\n/cast " .. Help(main) end
+      return "#showtooltip\n/cast " .. Help(alt, "shift") .. "; " .. Help(main)
+    end },
+    { name = "+Cleanse", needs = "Purify", body = function()
+      local s = Known("Cleanse") and "Cleanse" or "Purify"
+      return "#showtooltip " .. s .. "\n/cast " .. Help(s)
+    end },
+    { name = "+Freedom/BoP", needs = "Blessing of Protection", body = function()
+      -- Plain = Blessing of Freedom (once known), Shift = Blessing of Protection.
+      if not Known("Blessing of Freedom") then
+        return "#showtooltip Blessing of Protection\n/cast " .. Help("Blessing of Protection")
+      end
+      return "#showtooltip\n/cast " .. Help("Blessing of Protection", "shift") .. "; " .. Help("Blessing of Freedom")
+    end },
+    { name = "+Stun", needs = "Hammer of Justice", body = function()
+      return "#showtooltip Hammer of Justice\n/cast [mod:ctrl,@mouseover,harm,nodead][@focus,harm,nodead][] Hammer of Justice"
+    end },
+    { name = "+Bubble", needs = "Divine Protection", body = function()
+      local s = Known("Divine Shield") and "Divine Shield" or "Divine Protection"
+      return "#showtooltip " .. s .. "\n/cast " .. s
+    end },
+    { name = "+Righteous Fury", needs = "Righteous Fury", body = function()
+      -- Plain turns it on, Shift turns it off (for Ret after tanking).
+      return "#showtooltip Righteous Fury\n/cancelaura [mod:shift] Righteous Fury\n/cast [nomod] Righteous Fury"
     end },
   },
 }
@@ -407,10 +560,13 @@ function Mac.Run(verbose, force)
     local todo, taken = {}, {}
     for _, u in ipairs(UTILITY[class] or {}) do
       taken[u.name] = true
-      if not u.needs or Known(u.needs) then
+      local needs = type(u.needs) == "table" and u.needs or { u.needs }
+      local have = not u.needs
+      for _, n in ipairs(needs) do if Known(n) then have = true end end
+      if have then
         todo[#todo + 1] = { name = u.name, body = u.body() }
       elseif verbose then
-        ns.Print("macros: %s skipped, the game doesn't list %s as known.", u.name, u.needs)
+        ns.Print("macros: %s skipped, the game doesn't list %s as known.", u.name, table.concat(needs, " or "))
       end
     end
     for _, spell in ipairs(ATTACKS[class] or {}) do
@@ -446,7 +602,13 @@ function Mac:Init()
   C_Timer.After(4, function() Mac.Run(false) end)
   -- A newly trained spell gets its macro right away (once).
   local f, waiting = CreateFrame("Frame"), false
-  for _, ev in ipairs({ "LEARNED_SPELL_IN_SKILL_LINE", "LEARNED_SPELL_IN_TAB" }) do pcall(f.RegisterEvent, f, ev) end
+  for _, ev in ipairs({ "LEARNED_SPELL_IN_SKILL_LINE", "LEARNED_SPELL_IN_TAB",
+    "PLAYER_SPECIALIZATION_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED" }) do pcall(f.RegisterEvent, f, ev) end
+  -- Mages: the Eat + Drink macro follows the best conjured food and water
+  -- in your bags.
+  if select(2, UnitClass("player")) == "MAGE" then
+    for _, ev in ipairs({ "BAG_UPDATE_DELAYED" }) do pcall(f.RegisterEvent, f, ev) end
+  end
   f:SetScript("OnEvent", function()
     if waiting then return end
     waiting = true

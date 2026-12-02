@@ -1,4 +1,4 @@
-# ForeverXIUI 1.4.30
+# ForeverXIUI 1.4.42
 
 An FFXI-style UI for WoW Forever, inspired by XIUI's look: navy windows with thin steel edges and clean bars, for the player, target, cast bars, party, raid, minimap, menu, EXP bar, bags and more. Everything can be moved, sized and switched off. Not affiliated with XIUI; no XIUI code or art is used.
 
@@ -42,7 +42,6 @@ Solo, out of combat:
 - **EXP bar** with rested, quest XP ready to hand in, XP per hour and time to level; **notifications** for loot, gold, XP and reputation; a **treasure pool** for group loot rolls.
 - **Shaman tools**: totem bar with timers, swing timer, Lightning Shield and weapon imbue reminders.
 - **Skins** for the chat windows, the built-in damage meter, Baganator bags and Plater nameplates (or ForeverXIUI's own nameplates).
-- **Limited-stock vendor items**: logs the one-at-a-time recipes each vendor has, learns how long they take to come back, alerts you when one you want is in stock and buys one per key press or wheel notch.
 - **Junk by Auctionator price** with a sell window at vendors that lets you untick anything first.
 - **Options window** (`/fxiui`) and **move mode** (`/fxiui move`): drag any frame, click it to jump to its options.
 - **Profiles**: save, load and share setups, including your Edit Mode layout. Starts with the built-in "Duff" profile.
@@ -69,7 +68,6 @@ Works on its own. Optional extras it skins or reads from: Baganator, Auctionator
 - `/fxiui meter` opens a copy box with what the damage meter is made of, so its skin can be fitted.
 - `/fxiui plater` sets Plater up to be easier to read again; `/fxiui plater undo` puts your old Plater settings back.
 - `/fxiui check` reports what Forever lets addons read. Run it out of combat and in combat with a mob targeted.
-- `/fxiui restock` lists the limited recipes and starred items you've seen, soonest due first, with the vendor and coordinates. `/fxiui restock forget` clears the vendor log.
 - `/fxiui ranks` puts your highest spell ranks on your buttons now (it also happens by itself after training). `/fxiui ranks keep` with the mouse over a button keeps that exact rank; again to undo. `/fxiui ranks check` opens a copy box with what the game reports about your ranks.
 
 ## Modules
@@ -93,14 +91,12 @@ Works on its own. Optional extras it skins or reads from: Baganator, Auctionator
 | Tooltip | Moves the game's tooltip off the party list to a spot you drag, or to the mouse |
 | Buff reminder | Lightning Shield or your weapon imbue, when missing or running out, right of your cast bar |
 | XI nameplates | Our own nameplates in the XI look, replacing Plater (turn Plater off to use them) |
-| Limited stock | At a vendor with limited-supply items: stock left, when each is due back, a star to want it, a Buy button. Wanted items get a gold edge, a sound and a warning line. A buy key (Key Bindings > AddOns) or Wheel buy buys one per press |
 | Chat skin | Navy window behind each chat frame, with its name top right. Combat log stacked on top of General at the same size and text size, like FFXI |
 
 ## Forever notes
 Health, power and other units' casts can be "secret" in combat. ForeverXIUI never does maths on them: it hands them to the bars and text directly and gets percentages and colours from the game's curve helpers. If something stays blank, run `/fxiui check` and compare the output.
 
 ## Changelog
-- 1.4.30 (2026-11-16): Limited-stock vendor items (Restock.lua, Bindings.xml). Logs each vendor's limited items every visit (and live while the window is open: MERCHANT_UPDATE plus a 2 s re-read), learns how long each takes to restock, marks wanted ones (your professions' unknown recipes, every limited recipe if ticked, or starred) with a gold edge, sound and warning line. Buy key in Key Bindings > AddOns > ForeverXIUI and an optional Wheel buy, one item per press, nothing bought on its own. Options under Bags & junk. Log saved in ForeverXIUIRestockDB, kept out of profiles.
 - 1.2.0 (2026-11-08): Renamed to ForeverXIUI. Folder, .toc, saved settings (ForeverXIUIDB), frame names and commands all change: /fxiui (and /foreverxiui) instead of /fxi. Bring old settings across with /fxi export in the old version, then /fxiui import. Delete the old AddOns\ForeverXI folder.
 - 1.2.1 (2026-11-08): Profile import no longer strips the spaces inside the Edit Mode part, so the Edit Mode layout in an export actually imports (1.2.0 squashed it). Old AddOns\ForeverXI is set to load on demand (archived, never loads).
 - 1.2.2 (2026-11-08): Blizzard frames options: "No Minimap and Bags boxes in Edit Mode" (on; also the micro menu box, which the XI menu replaces) makes their Edit Mode boxes invisible and click-through, and "Hide Blizzard boss frames" (off) fades the boss frames.
@@ -139,6 +135,19 @@ Health, power and other units' casts can be "secret" in combat. ForeverXIUI neve
 - 1.4.27 (2026-11-15): totem bar marks a totem out of range (red shade + X) when you don't have its buff. Learns which totems give a buff as you play; on by default (Totem bar option).
 - 1.4.28 (2026-11-15): yards to each totem above its icon on the totem bar, live, red past the totem's range. Open world only (no position in dungeons/raids). Totemic Call resets the spot.
 - 1.4.29 (2026-11-15): the totem X follows the distance when there is one (it stayed after Totemic Call); the buff check only decides in dungeons and raids. New: a range circle on the minimap around your totems (open world only; Totem bar option).
+- 1.4.30 (2026-11-17): enemy list: click a line to target the mob (right-click for its menu), hover for its tooltip and [@mouseover] macros. In combat lines keep their mob; mobs that join mid-fight show but are clickable once combat ends.
+- 1.4.31 (2026-11-18): the damage meter resets itself when you enter a new dungeon or raid, so Overall is the whole run (a corpse run or a reload inside keeps it). Option on the Chat & damage meter page, plus a "Reset meter now" button and /fxiui meter reset.
+- 1.4.32 (2026-11-18): grid for move mode: grid lines on screen (centre lines highlighted), frames snap to it when dropped, arrow keys nudge the frame under the mouse (Shift for a grid step), and "Snap all" (/fxiui snap) lines up every placed frame. Options on the General page.
+- 1.4.33 (2026-11-18): frames snap to each other when dropped nearby: side by side with a set gap ("Snapping padding" slider), or edges and centres lined up. Wins over the grid.
+- 1.4.34 (2026-11-19): auto-confirm when an enchant replaces the one already on your gear (also in the trade window). Optional auto-confirm for enchants that bind the item (off). Options on the Bags & junk page.
+- 1.4.35 (2026-11-19): enchant auto-confirm removed. Forever only applies a replaced enchant from a real click on the box, so the automatic yes did nothing.
+- 1.4.36 (2026-11-19): the replace-enchant box opens with its Yes right over the Enchant button (or your mouse), so two clicks in one spot enchant. Option on the Bags & junk page.
+- 1.4.37 (2026-11-19): the replace-enchant box move now also starts from the game event and keeps trying for a quarter second (it stayed put in 1.4.36).
+- 1.4.38 (2026-11-19): the replace-enchant box move now knows Forever's profession-window box (REPLACE_TRADESKILL_ENCHANT).
+- 1.4.39 (2026-11-24): swing timer follows the game's swing rules: the first swing waits for auto-attack plus melee range (not /startattack from range), a due swing waits at full while you're out of range ("range"), and a spell with a cast time holds the bar ("cast") and starts a fresh swing when it finishes.
+- 1.4.40 (2026-11-29): Paladin macros (Ret and Prot). Attack macros with /startattack: Holy Strike, Crusader Strike (if Forever has it), Exorcism, Holy Wrath, Hammer of Wrath, Consecration, Holy Shield, Swift Judgement. Utility: +Judgement (Ctrl = mouseover enemy), +Seal (main seal, Seal of Fury as Prot; Shift = Crusader, Ctrl = Righteousness), +Heal (Flash of Light, Shift = Holy Light), +Lay on Hands, +Blessing (Might, Kings as Prot; Shift = the other), +Cleanse (Purify until Cleanse), +Freedom/BoP (Shift = Protection), +Stun (Hammer of Justice), +Bubble, +Righteous Fury (Shift = off). Helpful ones go Alt = you, then mouseover friend, then friendly target, then you. Spec-based macros rebuild on spec change.
+- 1.4.41 (2026-11-29): Mage macros (from guides/mage-macros.md, Arcane bars): +Counterspell and +Blink (stop your cast first), +Polymorph, +Decurse, +Blizzard and +Flamestrike at the cursor, +Ice Block (Ctrl = cancel), +Conjure (Ctrl = food), +Eat + Drink (follows the best conjured water and food in your bags), +Mana Gem, +Arcane Int and +Slow Fall, +Wand (wand on its own key with !Shoot, Ctrl = mouseover), +Set Focus, +PoM Blast, +Arcane Power (with top trinket). Ctrl = mouseover; no Shift (it has its own binds). Utility macros can now need any one of several spells.
+- 1.4.42 (2026-11-30): Role icons on the party list. Each member's tank, healer or damage icon sits just left of their class icon (from the role they're assigned in the group or dungeon finder); no icon when no role is set. Updates on roster and role changes. Option: Party & raid > Role icons on the party list.
 - 1.1.2 (2026-11-08): The quest tracker now swaps with Polestar's guide window: hidden while PolestarGuideFrame is showing, back when it isn't (dungeons, or Polestar closed). Changes wait until out of combat.
 - 1.1.1 (2026-11-08): Blizzard's quest/objective tracker is hidden while Polestar is loaded (Blizzard frames: "Hide Blizzard quest tracker while Polestar is on"). Hidden out of combat and again whenever the game shows it.
 - 1.1.0 (2026-11-08): Profile.lua (new): profile export/import. One line of text with every ForeverXIUI setting (sizes, positions, options) and the active Edit Mode layout. Import replaces the settings (keeps this PC's gold totals), adds the Edit Mode layout as a new account layout "FXI <date>" and makes it active, then reloads. /fxiui export, /fxiui import, or the buttons on the main options page.
